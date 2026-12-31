@@ -1,3 +1,4 @@
+
 name: Build CabShare Release APK
 
 on:
@@ -25,7 +26,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter (stable)
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -38,7 +39,7 @@ jobs:
         working-directory: Source-Code
         run: flutter pub get
 
-      - name: Run unit and widget tests
+      - name: Run Flutter tests
         working-directory: Source-Code
         run: flutter test
 
@@ -48,21 +49,23 @@ jobs:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: flutter build apk --release
 
-      - name: Rename APK to CabShare-1.0.0.apk
+      - name: Rename APK
         run: |
           mkdir -p apk
           cp Source-Code/build/app/outputs/flutter-apk/app-release.apk apk/CabShare-1.0.0.apk
           ls -lh apk/CabShare-1.0.0.apk
 
-      - name: Upload CabShare-1.0.0.apk artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: CabShare-1.0.0
           path: apk/CabShare-1.0.0.apk
           if-no-files-found: error
+          retention-days: 30
 
-      - name: Publish GitHub Release (on version tags)
+      - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: apk/CabShare-1.0.0.apk
+          generate_release_notes: true
