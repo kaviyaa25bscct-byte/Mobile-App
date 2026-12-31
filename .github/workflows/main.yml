@@ -1,4 +1,3 @@
-
 name: Build CabShare Release APK
 
 on:
@@ -20,63 +19,50 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v5
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter
+      - name: Set up Flutter (stable)
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Locate Flutter project
-        id: locate
-        shell: bash
-        run: |
-          PROJECT_FILE=$(find . -type f -name pubspec.yaml \
-            -not -path '*/.dart_tool/*' \
-            -not -path '*/build/*' | head -n 1)
-
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "::error::No pubspec.yaml found. Upload your Flutter project first."
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+      - name: Check Flutter version
+        run: flutter --version
 
       - name: Install dependencies
-        working-directory: ${{ steps.locate.outputs.project_dir }}
+        working-directory: Source-Code
         run: flutter pub get
 
-      - name: Run tests
-        working-directory: ${{ steps.locate.outputs.project_dir }}
+      - name: Run unit and widget tests
+        working-directory: Source-Code
         run: flutter test
 
       - name: Build release APK
-        working-directory: ${{ steps.locate.outputs.project_dir }}
+        working-directory: Source-Code
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: flutter build apk --release
 
-      - name: Prepare APK
+      - name: Rename APK to CabShare-1.0.0.apk
         run: |
           mkdir -p apk
-          cp "${{ steps.locate.outputs.project_dir }}/build/app/outputs/flutter-apk/app-release.apk" \
-            apk/CabShare-1.0.0.apk
+          cp Source-Code/build/app/outputs/flutter-apk/app-release.apk apk/CabShare-1.0.0.apk
+          ls -lh apk/CabShare-1.0.0.apk
 
-      - name: Upload APK
+      - name: Upload CabShare-1.0.0.apk artifact
         uses: actions/upload-artifact@v4
         with:
           name: CabShare-1.0.0
           path: apk/CabShare-1.0.0.apk
           if-no-files-found: error
-          retention-days: 30
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release (on version tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: apk/CabShare-1.0.0.apk
-          generate_release_notes: true
