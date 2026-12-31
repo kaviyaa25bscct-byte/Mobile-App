@@ -32,51 +32,49 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Find Flutter project
+      - name: Locate Flutter project
+        id: project
         run: |
-          echo "Searching for pubspec.yaml..."
-          PROJECT_FILE=$(find . -name pubspec.yaml \
+          echo "Repository files:"
+          ls -la
+          echo "Searching for Flutter project..."
+
+          FILE=$(find . -type f -name pubspec.yaml \
             -not -path '*/.dart_tool/*' \
             -not -path '*/build/*' | head -n 1)
 
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: pubspec.yaml not found!"
+          if [ -z "$FILE" ]; then
+            echo "::error::Flutter pubspec.yaml is missing. Upload your Flutter source code."
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "Flutter project found: $PROJECT_DIR"
-          echo "FLUTTER_PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-
-      - name: Check Flutter version
-        run: flutter --version
+          DIR=$(dirname "$FILE")
+          echo "project_dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "Found Flutter project: $DIR"
 
       - name: Install dependencies
+        working-directory: ${{ steps.project.outputs.project_dir }}
         run: flutter pub get
-        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
 
-      - name: Run Flutter tests
+      - name: Run tests
+        working-directory: ${{ steps.project.outputs.project_dir }}
         run: flutter test
-        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
 
       - name: Build release APK
+        working-directory: ${{ steps.project.outputs.project_dir }}
         run: flutter build apk --release
-        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
 
-      - name: Rename APK
+      - name: Prepare APK
         run: |
           mkdir -p apk
-          cp "$FLUTTER_PROJECT_DIR/build/app/outputs/flutter-apk/app-release.apk" \
-             apk/CabShare-1.0.0.apk
-          ls -lh apk/CabShare-1.0.0.apk
+          cp "${{ steps.project.outputs.project_dir }}/build/app/outputs/flutter-apk/app-release.apk" apk/CabShare-1.0.0.apk
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: CabShare-1.0.0
           path: apk/CabShare-1.0.0.apk
           if-no-files-found: error
-          retention-days: 30
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
